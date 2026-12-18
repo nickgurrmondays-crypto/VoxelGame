@@ -700,6 +700,7 @@
 
     // Shared geometry for goo droplets
     let gooGeo = null;
+    let gooMat = null;
 
     // Player state
     const player = {
@@ -1191,6 +1192,30 @@
       thirdForearm.position.set(0, 0, -0.68);
       thirdArm.add(thirdForearm);
 
+      // Pink beanie at the tip of the third hand
+      const beanieGroup = new THREE.Group();
+      beanieGroup.position.set(0, 0, -1.12);
+      const beanieMat = new THREE.MeshPhongMaterial({
+        color: 0xf472b6,
+        shininess: 35,
+        specular: 0xfce7f3
+      });
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.08, 12), beanieMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.z = -0.02;
+      beanieGroup.add(cuff);
+
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.112, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), beanieMat);
+      dome.rotation.x = -Math.PI / 2;
+      dome.position.z = -0.06;
+      beanieGroup.add(dome);
+
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), new THREE.MeshLambertMaterial({ color: 0xfbcfe8 }));
+      pom.position.z = -0.18;
+      beanieGroup.add(pom);
+
+      thirdArm.add(beanieGroup);
+
       // Invisible tip anchor for spawning white goo droplets
       thirdArmTip = new THREE.Object3D();
       thirdArmTip.position.set(0, 0, -1.14);
@@ -1203,50 +1228,84 @@
     }
 
     // =========================================================================
-    // NEW ABILITY: Shoot Stylized White Goo / Foam Droplets from Third Hand
+    // NEW ABILITY: Shoot Realistic White Goo / Foam Droplets from Third Hand
     // =========================================================================
-    function shootGooStream() {
-      if (!thirdArmTip || !camera || !scene) return;
+    function shootGooStream(originOverride = null, dirOverride = null, fromRemote = false) {
+      if (!camera || !scene) return;
+      if (!fromRemote && !thirdArmTip) return;
       if (!gooGeo) {
-        gooGeo = new THREE.SphereGeometry(0.085, 8, 8);
+        gooGeo = new THREE.SphereGeometry(0.075, 12, 12);
+      }
+      if (!gooMat) {
+        gooMat = new THREE.MeshPhongMaterial({
+          color: 0xf8fafc,
+          emissive: 0xe2e8f0,
+          emissiveIntensity: 0.12,
+          specular: 0xffffff,
+          shininess: 140,
+          transparent: true,
+          opacity: 0.92
+        });
       }
 
       const origin = new THREE.Vector3();
-      thirdArmTip.getWorldPosition(origin);
+      if (originOverride) {
+        origin.copy(originOverride);
+      } else {
+        thirdArmTip.getWorldPosition(origin);
+      }
 
       const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
+      if (dirOverride) {
+        dir.copy(dirOverride).normalize();
+      } else {
+        camera.getWorldDirection(dir);
+      }
 
-      const count = 6;
+      const count = fromRemote ? 4 : 7;
       for (let i = 0; i < count; i++) {
-        const mat = new THREE.MeshLambertMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.95
-        });
+        const mat = gooMat.clone();
         const mesh = new THREE.Mesh(gooGeo, mat);
         mesh.position.copy(origin);
-        const scale = 0.7 + Math.random() * 0.75;
-        mesh.scale.setScalar(scale);
 
-        // Velocity forward with slight foam spread and upward arc
-        const speed = 7.5 + Math.random() * 4.0;
-        const spread = 0.08;
+        // Realistic viscous droplet sizing & slight core/mist variation
+        const isMist = i % 3 === 0;
+        const baseScale = isMist ? 0.55 + Math.random() * 0.45 : 0.95 + Math.random() * 0.85;
+        mesh.scale.set(baseScale * 0.85, baseScale * 0.85, baseScale * 1.45);
+
+        const speed = (isMist ? 9.2 : 6.8) + Math.random() * 3.8;
+        const spread = isMist ? 0.14 : 0.055;
         const vel = dir.clone()
           .add(new THREE.Vector3(
             (Math.random() - 0.5) * spread,
-            0.08 + (Math.random() - 0.5) * spread,
+            0.09 + (Math.random() - 0.5) * spread,
             (Math.random() - 0.5) * spread
           ))
           .normalize()
           .multiplyScalar(speed);
 
+        mesh.lookAt(mesh.position.clone().add(vel));
+
         scene.add(mesh);
         gooParticles.push({
           mesh,
           vel,
+          baseScale,
+          splatted: false,
           life: 1.0,
-          maxLife: 1.4 + Math.random() * 0.7
+          maxLife: 1.45 + Math.random() * 0.75
+        });
+      }
+
+      if (!fromRemote && mp.connections.size > 0) {
+        broadcastMP({
+          type: 'goo',
+          ox: origin.x,
+          oy: origin.y,
+          oz: origin.z,
+          dx: dir.x,
+          dy: dir.y,
+          dz: dir.z
         });
       }
     }
@@ -1256,7 +1315,7 @@
         gooEmitCooldown -= dt;
         if (gooEmitCooldown <= 0) {
           shootGooStream();
-          gooEmitCooldown = 0.08;
+          gooEmitCooldown = 0.075;
         }
       } else {
         gooEmitCooldown = 0;
@@ -1264,15 +1323,29 @@
 
       for (let i = gooParticles.length - 1; i >= 0; i--) {
         const p = gooParticles[i];
-        p.vel.y -= 13.5 * dt; // Gravity
+        p.vel.y -= 14.5 * dt; // Gravity
         p.mesh.position.addScaledVector(p.vel, dt);
 
-        // Simple ground bounce/splat at y = 0.56
-        if (p.mesh.position.y < 0.56) {
-          p.mesh.position.y = 0.56;
-          p.vel.x *= 0.65;
-          p.vel.z *= 0.65;
-          p.vel.y = Math.abs(p.vel.y) * 0.22;
+        // Stretch along velocity vector while airborne for realistic viscosity
+        const speed = p.vel.length();
+        if (!p.splatted && speed > 0.4) {
+          p.mesh.lookAt(p.mesh.position.clone().add(p.vel));
+          const stretch = Math.min(2.4, 1.0 + speed * 0.11);
+          p.mesh.scale.set(p.baseScale * 0.78, p.baseScale * 0.78, p.baseScale * stretch);
+        }
+
+        // Ground splat & puddle spread at y = 0.54
+        if (p.mesh.position.y < 0.54) {
+          p.mesh.position.y = 0.54;
+          p.vel.x *= 0.45;
+          p.vel.z *= 0.45;
+          p.vel.y = 0;
+          p.splatted = true;
+          p.mesh.rotation.set(0, 0, 0);
+          p.mesh.scale.lerp(
+            new THREE.Vector3(p.baseScale * 1.9, p.baseScale * 0.25, p.baseScale * 1.9),
+            Math.min(1, dt * 14)
+          );
         }
 
         p.life -= dt / p.maxLife;
@@ -1281,7 +1354,7 @@
           p.mesh.material.dispose();
           gooParticles.splice(i, 1);
         } else {
-          p.mesh.material.opacity = Math.max(0, p.life);
+          p.mesh.material.opacity = Math.max(0, p.life * 0.92);
         }
       }
     }
@@ -1699,6 +1772,36 @@
       rArm.position.set(0.42, 0.95, 0);
       group.add(rArm);
 
+      // Remote player's extended third arm + pink beanie at the tip
+      const remoteThirdArm = new THREE.Group();
+      const rSleeve = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.14, 0.35),
+        new THREE.MeshLambertMaterial({ color: 0x0284c7 })
+      );
+      rSleeve.position.set(0, 0, 0.18);
+      remoteThirdArm.add(rSleeve);
+
+      const rForearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.65), armMat);
+      rForearm.position.set(0, 0, 0.58);
+      remoteThirdArm.add(rForearm);
+
+      const rBeanieMat = new THREE.MeshPhongMaterial({ color: 0xf472b6, shininess: 35 });
+      const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.105, 0.07, 10), rBeanieMat);
+      rCuff.rotation.x = Math.PI / 2;
+      rCuff.position.set(0, 0, 0.92);
+      remoteThirdArm.add(rCuff);
+
+      const rDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.098, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65),
+        rBeanieMat
+      );
+      rDome.rotation.x = Math.PI / 2;
+      rDome.position.set(0, 0, 0.96);
+      remoteThirdArm.add(rDome);
+
+      remoteThirdArm.position.set(0, 0.72, 0.16);
+      group.add(remoteThirdArm);
+
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 64;
@@ -1801,6 +1904,11 @@
           door.open = data.open;
           door.targetAngle = door.open ? -Math.PI * 0.52 : 0;
         }
+        if (mp.mode === 'hosting') broadcastMP(data, peerId);
+      } else if (data.type === 'goo') {
+        const origin = new THREE.Vector3(data.ox, data.oy, data.oz);
+        const dir = new THREE.Vector3(data.dx, data.dy, data.dz);
+        shootGooStream(origin, dir, true);
         if (mp.mode === 'hosting') broadcastMP(data, peerId);
       } else if (data.type === 'syncDeltas' && Array.isArray(data.deltas)) {
         data.deltas.forEach((d) => {
