@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Voxel Sandbox 3D</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
@@ -65,7 +65,7 @@
     #hud {
       position: fixed;
       inset: 0;
-      z-index: 10;
+      z-index: 30;
       pointer-events: none;
       display: flex;
       flex-direction: column;
@@ -123,6 +123,7 @@
       align-items: flex-start;
       gap: 8px;
       width: 100%;
+      pointer-events: none;
     }
 
     .glass-panel {
@@ -136,6 +137,7 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
       font-size: 12px;
       line-height: 1.35;
+      pointer-events: auto;
     }
 
     .info-coords {
@@ -155,6 +157,8 @@
       justify-content: flex-end;
       margin-top: 6px;
       pointer-events: auto;
+      position: relative;
+      z-index: 32;
     }
 
     .hud-btn {
@@ -166,6 +170,7 @@
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
+      pointer-events: auto;
       transition: background 0.12s ease, transform 0.1s ease;
     }
     .hud-btn:hover {
@@ -237,7 +242,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      z-index: 40;
+      z-index: 50;
       background: rgba(15, 23, 42, 0.62);
       backdrop-filter: blur(4px);
       align-items: center;
@@ -459,18 +464,18 @@
       bottom: 24px;
       right: 18px;
       display: none;
-      grid-template-columns: repeat(2, 58px);
-      gap: 10px;
+      grid-template-columns: repeat(2, 60px);
+      gap: 9px;
       z-index: 15;
       pointer-events: auto;
     }
 
     .action-btn {
-      width: 58px;
-      height: 54px;
-      border-radius: 16px;
+      width: 60px;
+      height: 48px;
+      border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.25);
-      background: rgba(15, 23, 42, 0.68);
+      background: rgba(15, 23, 42, 0.7);
       backdrop-filter: blur(8px);
       color: #f8fafc;
       font-weight: 700;
@@ -484,7 +489,19 @@
     }
     .action-btn:active {
       transform: scale(0.92);
-      background: rgba(51, 65, 85, 0.88);
+      background: rgba(51, 65, 85, 0.9);
+    }
+
+    .action-btn.goo-btn {
+      background: linear-gradient(135deg, rgba(241, 245, 249, 0.95), rgba(203, 213, 225, 0.92));
+      border-color: #ffffff;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 12px;
+      grid-column: span 2;
+      width: 100%;
+      height: 42px;
+      box-shadow: 0 4px 14px rgba(255, 255, 255, 0.28);
     }
 
     .action-btn.pet-btn {
@@ -493,7 +510,7 @@
       font-size: 12px;
       grid-column: span 2;
       width: 100%;
-      height: 44px;
+      height: 42px;
     }
 
     /* Desktop Hints & Pointer Lock Overlay */
@@ -505,7 +522,7 @@
       transform: translateX(-50%);
       z-index: 12;
       pointer-events: none;
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.68);
       backdrop-filter: blur(6px);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 999px;
@@ -521,11 +538,12 @@
       display: none;
       position: fixed;
       inset: 0;
-      z-index: 25;
+      z-index: 20;
       background: rgba(15, 23, 42, 0.32);
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      pointer-events: none;
     }
     #pointer-lock-overlay .overlay-card {
       background: rgba(15, 23, 42, 0.88);
@@ -536,6 +554,7 @@
       color: #f8fafc;
       text-align: center;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
     }
 
     /* Mode-driven visibility */
@@ -555,6 +574,10 @@
     }
     body.mode-desktop #pointer-lock-overlay.show {
       display: flex;
+    }
+    body.cursor-unlocked .glass-panel.controls-panel {
+      border-color: rgba(103, 232, 249, 0.55);
+      box-shadow: 0 6px 22px rgba(14, 116, 144, 0.35);
     }
   </style>
 </head>
@@ -579,7 +602,7 @@
         <div class="info-coords" id="coords-display">X: 0.0 Y: 2.3 Z: 10.0</div>
         <div class="info-sub" id="time-display">Day • 12:00</div>
       </div>
-      <div class="glass-panel" style="text-align:right;">
+      <div class="glass-panel controls-panel" style="text-align:right;">
         <div class="info-coords">Voxel Sandbox 3D</div>
         <div class="info-sub" id="controls-sub">Loading controls...</div>
         <div class="hud-btn-row">
@@ -594,12 +617,12 @@
     </div>
   </div>
 
-  <div id="desktop-hints">Click to Lock Mouse • WASD Move • Shift Sprint • Space Jump • LMB Break • RMB Place/Use • E/F Pet • 1-9/Scroll Hotbar</div>
+  <div id="desktop-hints">V: Unlock/Lock Cursor • WASD Move • Space Jump • LMB Break • RMB Place/Use • E/F Pet • Hold T: Goo • 1-9 Hotbar</div>
 
   <div id="pointer-lock-overlay">
     <div class="overlay-card">
       <div style="font-size:16px;font-weight:800;margin-bottom:6px;">Click to Play on PC</div>
-      <div style="font-size:12px;color:#cbd5e1;">ESC to unlock mouse cursor</div>
+      <div style="font-size:12px;color:#cbd5e1;">Press <strong>V</strong> or <strong>ESC</strong> to unlock cursor</div>
     </div>
   </div>
 
@@ -646,12 +669,13 @@
     <button class="action-btn" id="btn-place" type="button">Place</button>
     <button class="action-btn" id="btn-jump" type="button">Jump</button>
     <button class="action-btn" id="btn-use" type="button">Use</button>
+    <button class="action-btn goo-btn" id="btn-goo" type="button">Goo / Spray</button>
     <button class="action-btn pet-btn" id="btn-pet" type="button">"pet"</button>
   </div>
 
   <script>
     // =========================================================================
-    // Voxel Sandbox 3D - Fixed GitHub Pages Build + PeerJS Multiplayer
+    // Voxel Sandbox 3D - Complete Single-File Build
     // =========================================================================
 
     const PEER_PREFIX = 'voxel-sandbox-3d-';
@@ -670,8 +694,12 @@
     const torches = [];
     const waterMeshes = [];
     const animals = [];
-    const worldDeltas = []; // Track player edits for late-joining peers
+    const gooParticles = [];
+    const worldDeltas = [];
     let girlNPC = null;
+
+    // Shared geometry for goo droplets
+    let gooGeo = null;
 
     // Player state
     const player = {
@@ -691,6 +719,8 @@
 
     // Controls state
     const keys = {};
+    let isHoldingGoo = false;
+    let gooEmitCooldown = 0;
     let joystickVec = { x: 0, y: 0 };
     let lookTouchId = null;
     let lastLookX = 0, lastLookY = 0;
@@ -700,15 +730,15 @@
     let manualModeOverride = null;
 
     // First-person arms
-    let armGroup, leftArm, rightArm, thirdArm;
+    let armGroup, leftArm, rightArm, thirdArm, thirdArmTip;
 
     // Multiplayer state (PeerJS WebRTC)
     const mp = {
       peer: null,
-      mode: 'solo', // 'solo' | 'connecting' | 'hosting' | 'connected'
+      mode: 'solo',
       roomCode: '',
-      connections: new Map(), // peerId -> DataConnection
-      remotePlayers: new Map(), // peerId -> { group, targetPos, targetYaw, name }
+      connections: new Map(),
+      remotePlayers: new Map(),
       lastSendTime: 0
     };
 
@@ -740,7 +770,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.remove('show'), 2200);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2000);
     }
 
     function copyTextSafe(text) {
@@ -898,9 +928,7 @@
           for (let z = 0; z < d; z++) {
             const onEdge = x === 0 || x === w - 1 || z === 0 || z === d - 1;
             if (!onEdge) continue;
-            // Front door opening
             if (z === d - 1 && x === 2 && (y === 1 || y === 2)) continue;
-            // Glass windows
             if (y === 2 && ((x === 0 && z === 2) || (x === w - 1 && z === 2) || (z === 0 && x === 2))) {
               addBlock(ox + x, oy + y, oz + z, 'glass');
               continue;
@@ -909,13 +937,11 @@
           }
         }
       }
-      // Roof
       for (let x = -1; x <= w; x++) {
         for (let z = -1; z <= d; z++) {
           addBlock(ox + x, oy + h + 1, oz + z, 'wood');
         }
       }
-      // Interactive Hinged Door
       const pivot = new THREE.Group();
       pivot.position.set(ox + 1.5, oy + 0.5, oz + d - 1);
       const doorMesh = new THREE.Mesh(
@@ -929,7 +955,6 @@
       doors.push({ pivot, mesh: doorMesh, open: false, angle: 0, targetAngle: 0 });
       blockMeshes.push(doorMesh);
 
-      // House torches
       addTorch(ox + 1, oy + 2.5, oz + d - 0.3);
       addTorch(ox + 3, oy + 2.5, oz + d - 0.3);
       addTorch(ox + 2, oy + 2.5, oz + 2);
@@ -1055,7 +1080,6 @@
       animals.push(animal);
     }
 
-    // Family-friendly roaming girl NPC who bows/bends when petted from behind
     function createGirlNPC(x, z) {
       const group = new THREE.Group();
       group.position.set(x, 0.5, z);
@@ -1144,7 +1168,6 @@
       scene.add(group);
     }
 
-    // First-person arms including the longer stationary third center-lower arm
     function createFirstPersonArms() {
       armGroup = new THREE.Group();
       const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
@@ -1158,7 +1181,7 @@
       rightArm.position.set(0.48, -0.34, -0.58);
       armGroup.add(rightArm);
 
-      // Third arm: longer, positioned between left & right arms, slightly lower & further back
+      // Extended stationary third arm
       thirdArm = new THREE.Group();
       const thirdSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.45), sleeveMat);
       thirdSleeve.position.set(0, 0, -0.18);
@@ -1168,10 +1191,99 @@
       thirdForearm.position.set(0, 0, -0.68);
       thirdArm.add(thirdForearm);
 
+      // Invisible tip anchor for spawning white goo droplets
+      thirdArmTip = new THREE.Object3D();
+      thirdArmTip.position.set(0, 0, -1.14);
+      thirdArm.add(thirdArmTip);
+
       thirdArm.position.set(0, -0.42, -0.38);
       armGroup.add(thirdArm);
 
       camera.add(armGroup);
+    }
+
+    // =========================================================================
+    // NEW ABILITY: Shoot Stylized White Goo / Foam Droplets from Third Hand
+    // =========================================================================
+    function shootGooStream() {
+      if (!thirdArmTip || !camera || !scene) return;
+      if (!gooGeo) {
+        gooGeo = new THREE.SphereGeometry(0.085, 8, 8);
+      }
+
+      const origin = new THREE.Vector3();
+      thirdArmTip.getWorldPosition(origin);
+
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshLambertMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.95
+        });
+        const mesh = new THREE.Mesh(gooGeo, mat);
+        mesh.position.copy(origin);
+        const scale = 0.7 + Math.random() * 0.75;
+        mesh.scale.setScalar(scale);
+
+        // Velocity forward with slight foam spread and upward arc
+        const speed = 7.5 + Math.random() * 4.0;
+        const spread = 0.08;
+        const vel = dir.clone()
+          .add(new THREE.Vector3(
+            (Math.random() - 0.5) * spread,
+            0.08 + (Math.random() - 0.5) * spread,
+            (Math.random() - 0.5) * spread
+          ))
+          .normalize()
+          .multiplyScalar(speed);
+
+        scene.add(mesh);
+        gooParticles.push({
+          mesh,
+          vel,
+          life: 1.0,
+          maxLife: 1.4 + Math.random() * 0.7
+        });
+      }
+    }
+
+    function updateGooParticles(dt) {
+      if (isHoldingGoo) {
+        gooEmitCooldown -= dt;
+        if (gooEmitCooldown <= 0) {
+          shootGooStream();
+          gooEmitCooldown = 0.08;
+        }
+      } else {
+        gooEmitCooldown = 0;
+      }
+
+      for (let i = gooParticles.length - 1; i >= 0; i--) {
+        const p = gooParticles[i];
+        p.vel.y -= 13.5 * dt; // Gravity
+        p.mesh.position.addScaledVector(p.vel, dt);
+
+        // Simple ground bounce/splat at y = 0.56
+        if (p.mesh.position.y < 0.56) {
+          p.mesh.position.y = 0.56;
+          p.vel.x *= 0.65;
+          p.vel.z *= 0.65;
+          p.vel.y = Math.abs(p.vel.y) * 0.22;
+        }
+
+        p.life -= dt / p.maxLife;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mesh.material.dispose();
+          gooParticles.splice(i, 1);
+        } else {
+          p.mesh.material.opacity = Math.max(0, p.life);
+        }
+      }
     }
 
     function initHotbar() {
@@ -1268,9 +1380,6 @@
       }
     }
 
-    // =========================================================================
-    // Auto Phone / PC Control Detection
-    // =========================================================================
     function detectPhoneOrMobile() {
       const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
       const hasTouch = (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
@@ -1291,14 +1400,31 @@
           document.exitPointerLock();
         }
         isPointerLocked = false;
+        document.body.classList.add('cursor-unlocked');
         if (lockOverlay) lockOverlay.classList.remove('show');
         if (controlsSub) controlsSub.textContent = 'Phone Controls • Joystick & Touch Look';
         if (toggleBtn) toggleBtn.textContent = 'Switch to PC';
       } else {
         const modalOpen = document.getElementById('mp-modal').classList.contains('show');
+        document.body.classList.toggle('cursor-unlocked', !isPointerLocked || modalOpen);
         if (lockOverlay) lockOverlay.classList.toggle('show', !isPointerLocked && !modalOpen);
-        if (controlsSub) controlsSub.textContent = 'PC Controls • Click to lock mouse';
+        if (controlsSub) {
+          controlsSub.textContent = isPointerLocked
+            ? 'PC Controls • V: Unlock Cursor'
+            : 'Cursor Unlocked • Click Multiplayer';
+        }
         if (toggleBtn) toggleBtn.textContent = 'Switch to Phone';
+      }
+    }
+
+    function togglePointerLock() {
+      const canvas = document.getElementById('game-canvas');
+      if (isMobileMode) return;
+      if (document.pointerLockElement === canvas) {
+        if (document.exitPointerLock) document.exitPointerLock();
+        showToast('Cursor unlocked — click Multiplayer');
+      } else if (canvas.requestPointerLock) {
+        canvas.requestPointerLock();
       }
     }
 
@@ -1316,7 +1442,8 @@
         showToast(isMobileMode ? 'Switched to Phone controls' : 'Switched to PC controls');
       });
 
-      lockOverlay.addEventListener('click', () => {
+      lockOverlay.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
         if (!isMobileMode && canvas.requestPointerLock) {
           canvas.requestPointerLock();
         }
@@ -1328,29 +1455,59 @@
 
       document.addEventListener('pointerlockchange', () => {
         isPointerLocked = document.pointerLockElement === canvas;
-        const modalOpen = document.getElementById('mp-modal').classList.contains('show');
-        lockOverlay.classList.toggle('show', !isMobileMode && !isPointerLocked && !modalOpen);
+        if (!isPointerLocked) isHoldingGoo = false;
+        applyControlMode(lockOverlay);
       });
 
       window.addEventListener('keydown', (e) => {
         if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
         keys[e.code] = true;
-        if (e.code === 'Space') {
-          if (player.onGround) {
-            player.vel.y = 7.4;
-            player.onGround = false;
+
+        // NEW KEYBIND: 'V' toggles unlocking/locking mouse cursor
+        if (e.code === 'KeyV' && !e.repeat) {
+          togglePointerLock();
+          e.preventDefault();
+          return;
+        }
+
+        // NEW ABILITY: Hold 'T' to continuously shoot white goo stream from third hand
+        if (e.code === 'KeyT') {
+          if (!isHoldingGoo) {
+            isHoldingGoo = true;
+            gooEmitCooldown = 0;
+            shootGooStream();
+            gooEmitCooldown = 0.08;
           }
           e.preventDefault();
+          return;
         }
-        if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'KeyP') {
-          handlePet();
+
+        if (e.code >= 'Digit1' && e.code <= 'Digit9') {
+          selectHotbarSlot(Number(e.code.replace('Digit', '')) - 1);
         }
-        if (e.code.startsWith('Digit')) {
-          const num = parseInt(e.code.replace('Digit', ''), 10);
-          if (num >= 1 && num <= HOTBAR_ITEMS.length) selectHotbarSlot(num - 1);
+        if (e.code === 'Space' && player.onGround) {
+          player.vel.y = 7.4;
+          player.onGround = false;
+        }
+        if (e.code === 'KeyE' || e.code === 'KeyF') handlePet();
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'KeyT') {
+          isHoldingGoo = false;
+          gooEmitCooldown = 0;
         }
       });
-      window.addEventListener('keyup', (e) => (keys[e.code] = false));
+
+      const resetGooHold = () => {
+        isHoldingGoo = false;
+        gooEmitCooldown = 0;
+      };
+      window.addEventListener('blur', resetGooHold);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) resetGooHold();
+      });
 
       window.addEventListener('wheel', (e) => {
         const dir = e.deltaY > 0 ? 1 : -1;
@@ -1360,9 +1517,9 @@
       window.addEventListener('contextmenu', (e) => e.preventDefault());
 
       canvas.addEventListener('mousedown', (e) => {
+        if (e.target.closest('#hud, #mp-modal, button')) return;
         if (document.getElementById('mp-modal').classList.contains('show')) return;
         if (!isMobileMode && !isPointerLocked) {
-          if (canvas.requestPointerLock) canvas.requestPointerLock();
           return;
         }
         if (isPointerLocked) {
@@ -1454,17 +1611,42 @@
           if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
         }
       }, { passive: true });
-      joyZone.addEventListener('touchend', () => {
-        joyTouchId = null;
-        joyKnob.style.transform = 'translate(0px, 0px)';
-        joystickVec.x = 0;
-        joystickVec.y = 0;
+      joyZone.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) {
+            joyTouchId = null;
+            joystickVec = { x: 0, y: 0 };
+            joyKnob.style.transform = 'translate(0px, 0px)';
+          }
+        }
       });
 
       document.getElementById('btn-break').addEventListener('click', handleBreak);
       document.getElementById('btn-place').addEventListener('click', handlePlace);
       document.getElementById('btn-use').addEventListener('click', handleUse);
       document.getElementById('btn-pet').addEventListener('click', handlePet);
+
+      const gooBtn = document.getElementById('btn-goo');
+      const startGooHold = (e) => {
+        e.preventDefault();
+        if (!isHoldingGoo) {
+          isHoldingGoo = true;
+          gooEmitCooldown = 0;
+          shootGooStream();
+          gooEmitCooldown = 0.08;
+        }
+      };
+      const stopGooHold = (e) => {
+        if (e) e.preventDefault();
+        resetGooHold();
+      };
+      gooBtn.addEventListener('mousedown', startGooHold);
+      gooBtn.addEventListener('touchstart', startGooHold, { passive: false });
+      gooBtn.addEventListener('mouseup', stopGooHold);
+      gooBtn.addEventListener('mouseleave', stopGooHold);
+      gooBtn.addEventListener('touchend', stopGooHold);
+      gooBtn.addEventListener('touchcancel', stopGooHold);
+      window.addEventListener('mouseup', resetGooHold);
       document.getElementById('btn-jump').addEventListener('click', () => {
         if (player.onGround) {
           player.vel.y = 7.4;
@@ -1517,7 +1699,6 @@
       rArm.position.set(0.42, 0.95, 0);
       group.add(rArm);
 
-      // Name tag sprite
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 64;
@@ -1679,26 +1860,23 @@
       const copyBtn = document.getElementById('mp-copy-btn');
       const discBtn = document.getElementById('mp-disconnect-btn');
       const lockOverlay = document.getElementById('pointer-lock-overlay');
+      const canvas = document.getElementById('game-canvas');
 
       openBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+        isPointerLocked = false;
         modal.classList.add('show');
-        lockOverlay.classList.remove('show');
+        applyControlMode(lockOverlay);
       });
 
-      closeBtn.addEventListener('click', () => {
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         modal.classList.remove('show');
-        if (!isMobileMode && !isPointerLocked) lockOverlay.classList.add('show');
-      });
-
-      copyBtn.addEventListener('click', () => {
-        if (mp.roomCode) copyTextSafe(mp.roomCode);
-      });
-
-      discBtn.addEventListener('click', () => {
-        disconnectMP();
-        showToast('Disconnected from multiplayer');
+        applyControlMode(lockOverlay);
+        if (!isMobileMode && canvas && canvas.requestPointerLock) {
+          try { canvas.requestPointerLock(); } catch (err) {}
+        }
       });
 
       hostBtn.addEventListener('click', () => {
@@ -1707,29 +1885,33 @@
           return;
         }
         disconnectMP();
-        mp.mode = 'connecting';
-        mp.roomCode = generateRoomCode();
+        const code = generateRoomCode();
+        mp.mode = 'hosting';
+        mp.roomCode = code;
         updateMPUI();
 
         try {
-          const peer = new Peer(PEER_PREFIX + mp.roomCode);
+          const peer = new Peer(PEER_PREFIX + code);
           mp.peer = peer;
-          peer.on('open', () => {
-            mp.mode = 'hosting';
-            updateMPUI();
-            showToast(`Hosting room ${mp.roomCode}`);
-          });
-          peer.on('connection', (conn) => {
-            conn.on('open', () => registerConnection(conn));
-          });
-          peer.on('error', (err) => {
-            showToast(`MP error: ${err.type || 'connection failed'}`);
+          peer.on('open', () => showToast(`Hosting room ${code}`));
+          peer.on('connection', (conn) => registerConnection(conn));
+          peer.on('error', () => {
+            showToast('Could not host room');
             disconnectMP();
           });
         } catch (err) {
-          showToast('Could not start host');
+          showToast('Multiplayer init failed');
           disconnectMP();
         }
+      });
+
+      copyBtn.addEventListener('click', () => {
+        if (mp.roomCode) copyTextSafe(mp.roomCode);
+      });
+
+      discBtn.addEventListener('click', () => {
+        disconnectMP();
+        showToast('Disconnected');
       });
 
       joinBtn.addEventListener('click', () => {
@@ -1794,7 +1976,6 @@
       const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? player.sprintSpeed : player.speed;
       player.pos.addScaledVector(move, speed * dt);
 
-      // Keep inside world bounds
       const limit = WORLD_SIZE / 2 - 1;
       player.pos.x = Math.max(-limit, Math.min(limit, player.pos.x));
       player.pos.z = Math.max(-limit, Math.min(limit, player.pos.z));
@@ -1807,7 +1988,6 @@
         player.onGround = true;
       }
 
-      // Full-body rock back and forth while petting (third hand stays completely motionless)
       let rockZ = 0;
       let rockPitch = 0;
       if (player.isPetting) {
@@ -1834,7 +2014,6 @@
       document.getElementById('coords-display').textContent =
         `X: ${player.pos.x.toFixed(1)} Y: ${player.pos.y.toFixed(1)} Z: ${player.pos.z.toFixed(1)}`;
 
-      // Broadcast position to connected peers ~15Hz
       if (mp.connections.size > 0 && elapsed - mp.lastSendTime > 0.066) {
         mp.lastSendTime = elapsed;
         broadcastMP({
@@ -1938,24 +2117,20 @@
         girlNPC.upperBody.rotation.x = girlNPC.bendAngle;
       }
 
-      // Smoothly interpolate remote multiplayer players
       mp.remotePlayers.forEach((rp) => {
         rp.group.position.lerp(rp.targetPos, Math.min(1, dt * 12));
         rp.group.rotation.y = rp.targetYaw;
       });
 
-      // Doors swing smoothly
       doors.forEach((door) => {
         door.angle += (door.targetAngle - door.angle) * Math.min(1, dt * 8);
         door.pivot.rotation.y = door.angle;
       });
 
-      // Animated water ripple
       waterMeshes.forEach((w, idx) => {
         w.position.y = Math.sin(elapsed * 2 + idx * 0.4) * 0.04;
       });
 
-      // Flickering torches
       torches.forEach((t) => {
         t.phase += dt * 11;
         const flick = 0.9 + Math.sin(t.phase) * 0.14 + Math.cos(t.phase * 2.3) * 0.08;
@@ -1991,6 +2166,7 @@
       const elapsed = clock.elapsedTime;
       updatePlayer(dt, elapsed);
       updateEntities(dt, elapsed);
+      updateGooParticles(dt);
       updateDayNightCycle(elapsed);
       renderer.render(scene, camera);
     }
